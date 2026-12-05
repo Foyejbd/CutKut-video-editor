@@ -62,12 +62,3 @@ npm run desktop:dist
 ```
 The Windows installer and portable build are written to `release/`.
 
-## GitHub
-```bash
-git init
-git add .
-git commit -m "CutCut Video Editor V3"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/cutcut-video-editor.git
-git push -u origin main
-```
