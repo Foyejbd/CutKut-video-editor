@@ -1,0 +1,126 @@
+name: CutCut Android Engine Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cutcut-android.yml"
+      - "README-CUT-CUT-CONCAT.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cutcut-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  GGML_NATIVE: "OFF"
+
+jobs:
+  android-arm64:
+    name: Android ARM64 APK (Concat engine)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout CutCut wrapper repository
+        uses: actions/checkout@v4
+
+      - name: Checkout Concat engine source
+        uses: actions/checkout@v4
+        with:
+          repository: jub0t/Concat
+          ref: main
+          path: concat-engine
+
+      - name: Read pinned Rust toolchain
+        id: toolchain
+        working-directory: concat-engine
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' src/rust-toolchain.toml)
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          test -n "$channel"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+          targets: aarch64-linux-android
+
+      - name: Install cargo-apk
+        uses: taiki-e/cache-cargo-install-action@v2
+        with:
+          tool: cargo-apk
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake libclang-dev
+
+      - name: Cache Android FFmpeg
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: concat-engine/src/vendor/ffmpeg/aarch64-linux-android
+          key: cutcut-ffmpeg-aarch64-linux-android-${{ hashFiles('concat-engine/src/scripts/ffmpeg-mobile.sh') }}
+
+      - name: Build Android FFmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        working-directory: concat-engine
+        run: src/scripts/ffmpeg-mobile.sh aarch64-linux-android
+
+      - name: Prepare Android native libraries
+        working-directory: concat-engine
+        run: src/scripts/android-libs.sh aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: concat-engine/src
+          key: aarch64-linux-android
+
+      - name: Create temporary APK signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/cutcut-preview.keystore" \
+            -storepass cutcut-preview -keypass cutcut-preview \
+            -alias cutcut-preview -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=CutCut Preview, O=CutCut" \
+            >/dev/null 2>&1
+          echo "CARGO_APK_RELEASE_KEYSTORE=$RUNNER_TEMP/cutcut-preview.keystore" >> "$GITHUB_ENV"
+          echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=cutcut-preview" >> "$GITHUB_ENV"
+
+      - name: Add temporary swap for native linking
+        run: |
+          sudo fallocate -l 12G /mnt/cutcut-build.swap
+          sudo chmod 600 /mnt/cutcut-build.swap
+          sudo mkswap /mnt/cutcut-build.swap >/dev/null
+          sudo swapon /mnt/cutcut-build.swap
+          free -h
+
+      - name: Build Android ARM64 APK
+        working-directory: concat-engine/src
+        run: |
+          set -euo pipefail
+          eval "$(scripts/mobile-env.sh aarch64-linux-android)"
+          cargo apk build --release -p concat-android --target aarch64-linux-android
+
+      - name: Stage APK as CutCut engine preview
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          test -f concat-engine/src/target/release/apk/Concat.apk
+          cp concat-engine/src/target/release/apk/Concat.apk dist/CutCut-Android-Engine-Preview.apk
+          sha256sum dist/CutCut-Android-Engine-Preview.apk > dist/SHA256SUMS.txt
+          ls -lh dist
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CutCut-Android-Engine-Preview
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
