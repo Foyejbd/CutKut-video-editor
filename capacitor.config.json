@@ -1,0 +1,6 @@
+{
+  "appId": "com.cutcut.videoeditor",
+  "appName": "CutCut Video Editor",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}

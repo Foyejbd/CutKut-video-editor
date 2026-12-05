@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b10" />
+  <title>CutCut Video Editor</title>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">CC</span><span>CutCut <b>VIDEO EDITOR</b></span></div>
+      <div class="project-name">Untitled project <span class="dot"></span> 1080p</div>
+      <div class="top-actions">
+        <button class="btn ghost" id="newProjectBtn">New</button>
+        <button class="btn ghost" id="openProjectBtn">Open</button>
+        <button class="btn ghost" id="saveProjectBtn">Save</button>
+        <button class="btn ghost" id="undoBtn" title="Undo (Ctrl+Z)">↶</button>
+        <button class="btn ghost" id="redoBtn" title="Redo (Ctrl+Y)">↷</button>
+        <button class="btn primary" id="exportBtn">Export video <span>↗</span></button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="side-title">CREATE</div>
+        <button class="tool active" data-panel="media"><span>▣</span> Media</button>
+        <button class="tool" data-panel="text"><span>T</span> Text</button>
+        <button class="tool" data-panel="filters"><span>◐</span> Filters</button>
+        <button class="tool" data-panel="audio"><span>♫</span> Audio</button>
+        <div class="side-bottom"><span class="status-led"></span> Local editing</div>
+      </aside>
+
+      <section class="asset-panel">
+        <div class="panel-heading"><div><h2 id="panelTitle">Media</h2><p id="panelSubtitle">Import clips to start editing</p></div></div>
+        <div id="mediaPanel" class="panel-content">
+          <label class="import-zone" for="mediaInput"><span class="upload-icon">↑</span><strong>Import media</strong><small>Video, audio and images</small><span class="import-button">Choose files</span></label>
+          <input id="mediaInput" type="file" accept="video/*,audio/*,image/*" multiple hidden />
+          <input id="projectInput" type="file" accept=".json,application/json" hidden />
+          <input id="relinkInput" type="file" accept="video/*,audio/*,image/*" multiple hidden />
+          <div class="asset-list" id="assetList"><div class="empty-assets">Your imported files will appear here.</div></div>
+        </div>
+        <div id="textPanel" class="panel-content hidden">
+          <label class="field-label">Text overlay</label>
+          <textarea id="overlayText" rows="3" placeholder="Type your title...">Your video title</textarea>
+          <label class="field-label">Text color</label><input id="textColor" type="color" value="#ffffff" />
+          <button class="btn primary full" id="applyTextBtn">Apply text to preview</button>
+          <p class="hint">Text overlay is included in the exported video.</p>
+        </div>
+        <div id="filtersPanel" class="panel-content hidden">
+          <label class="field-label">Visual filter</label>
+          <select id="filterSelect"><option value="none">Original</option><option value="grayscale(1)">Black &amp; white</option><option value="sepia(0.8)">Warm sepia</option><option value="contrast(1.25) saturate(1.25)">Vivid</option><option value="brightness(1.15) saturate(0.8)">Bright</option><option value="saturate(1.8)">Saturated</option></select>
+          <p class="hint">The selected filter is applied to preview and export.</p>
+        </div>
+        <div id="audioPanel" class="panel-content hidden">
+          <div class="audio-note">Import an audio file in Media. Audio files can be previewed separately in this MVP. Full multi-track audio mixing is planned for a later version.</div>
+        </div>
+      </section>
+
+      <section class="preview-area">
+        <div class="preview-toolbar"><span>PREVIEW</span><span id="previewResolution">Original size</span></div>
+        <div class="preview-stage">
+          <div class="preview-frame" id="previewFrame">
+            <video id="sourceVideo" playsinline></video>
+            <img id="sourceImage" alt="" />
+            <div id="emptyPreview"><div class="play-symbol">▶</div><strong>Your preview appears here</strong><small>Import a video or image to begin</small></div>
+            <div id="textOverlay">Your video title</div>
+          </div>
+        </div>
+        <div class="transport">
+          <button class="round-btn" id="restartBtn" title="Restart">↺</button>
+          <button class="play-btn" id="playBtn" title="Play">▶</button>
+          <button class="round-btn" id="muteBtn" title="Mute">◖</button>
+          <span class="time-readout"><b id="currentTime">00:00.0</b> / <span id="duration">00:00.0</span></span>
+        </div>
+        <div class="properties">
+          <div class="property"><span>Clip</span><b id="clipName">No clip selected</b></div>
+          <div class="property"><span>Trim start</span><input id="trimStart" type="number" min="0" step="0.1" value="0" /></div>
+          <div class="property"><span>Trim end</span><input id="trimEnd" type="number" min="0" step="0.1" value="0" /></div>
+          <button class="btn small" id="applyTrimBtn">Apply trim</button>
+        </div>
+      </section>
+    </main>
+
+    <section class="timeline-section">
+      <div class="timeline-header"><div><h3>Timeline</h3><span>Drag to reorder · Ctrl+Z undo · Ctrl+Y redo</span></div><div class="timeline-actions"><button class="btn small" id="splitBtn">✂ Split at playhead</button><button class="btn small" id="removeBtn">Remove clip</button></div></div>
+      <div class="timeline-body">
+        <div class="track-labels"><div>VIDEO</div><div>AUDIO</div></div>
+        <div class="tracks-wrap">
+          <div class="track video-track" id="videoTrack"><div class="track-empty">Import a video to add it to the timeline</div></div>
+          <div class="track audio-track" id="audioTrack"><div class="track-empty">Audio track</div></div>
+          <div class="playhead" id="playhead"></div>
+        </div>
+      </div>
+    </section>
+    <div class="toast" id="toast"></div>
+    <div class="export-modal hidden" id="exportModal"><div class="export-card"><div class="export-head"><h2>Export video</h2><button id="closeExport">×</button></div><p>Export the complete timeline with its applied edits.</p><label class="field-label">Output quality</label><select id="exportQuality"><option value="1280">720p (HD)</option><option value="1920" selected>1080p (Full HD)</option><option value="3840">4K (may be slow)</option></select><div class="export-progress hidden" id="exportProgress"><div class="progress-bar"><span id="progressFill"></span></div><small id="progressText">Preparing...</small></div><button class="btn primary full" id="startExport">Render and download</button><small class="modal-footnote">MVP export uses WebM where supported by your browser. MP4/H.264 export is planned for the next engine upgrade.</small></div></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
