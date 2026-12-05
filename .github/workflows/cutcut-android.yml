@@ -107,7 +107,8 @@ jobs:
           cp -r cutkut-config/scripts concat/
           cp -r cutkut-config/android-assets concat/
           cd concat
-          python3 scripts/apply-cutkut-branding.py\n          python3 scripts/apply-cutkut-features.py
+          python3 scripts/apply-cutkut-branding.py
+          python3 scripts/apply-cutkut-features.py
 
       - name: Build Rust engine and Kotlin bindings
         working-directory: concat/android-native
