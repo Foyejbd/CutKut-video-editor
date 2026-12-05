@@ -16,9 +16,14 @@ g = gradle.read_text()
 g, n = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.foyejbd.cutkut.videoeditor"', g, count=1)
 if n != 1:
     sys.exit("ERROR: Could not locate applicationId safely")
-g, n = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.0.0-cutkut"', g, count=1)
-if n != 1:
-    sys.exit("ERROR: Could not locate versionName safely")
+# Version name is managed by the upstream Gradle configuration.
+# Only override it when a simple literal versionName exists.
+g = re.sub(
+    r'versionName\s*=\s*"[^"]+"',
+    'versionName = "1.0.0"',
+    g,
+    count=1
+)
 gradle.write_text(g)
 
 m = manifest.read_text()
