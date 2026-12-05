@@ -6,7 +6,8 @@ on:
     branches: [main, feature/video-clipping-downloader]
     paths:
       - ".github/workflows/cutcut-android.yml"
-      - "scripts/apply-cutkut-branding.py"\n      - "scripts/apply-cutkut-features.py"
+      - "scripts/apply-cutkut-branding.py"
+      - "scripts/apply-cutkut-features.py"
       - "android-assets/**"
 
 permissions:
