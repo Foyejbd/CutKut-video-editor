@@ -3,7 +3,7 @@ name: CutKut Video Editor - Android ARM64
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/video-clipping-downloader]
     paths:
       - ".github/workflows/cutcut-android.yml"
       - "scripts/apply-cutkut-branding.py"\n      - "scripts/apply-cutkut-features.py"
