@@ -1,4 +1,4 @@
-name: CutCut Android ARM64 APK (Concat engine)
+name: CutKut Video Editor - Android ARM64
 
 on:
   workflow_dispatch:
@@ -6,117 +6,116 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/cutcut-android.yml"
+      - "scripts/apply-cutkut-branding.py"
+      - "android-assets/**"
 
 permissions:
   contents: read
 
 concurrency:
-  group: cutcut-concat-android-${{ github.ref }}
+  group: cutkut-android-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  CARGO_TERM_COLOR: always
-  GGML_NATIVE: "OFF"
-
 jobs:
-  android-arm64:
-    name: Build Android ARM64 APK
+  android:
+    name: Build CutKut Android APK (ARM64)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-
+    timeout-minutes: 150
     steps:
-      - name: Checkout Concat engine source
+      - name: Checkout Concat source
         uses: actions/checkout@v4
         with:
           repository: jub0t/Concat
           ref: main
-          path: concat-source
+          path: concat
 
-      - name: Read pinned Rust toolchain
-        id: toolchain
-        working-directory: concat-source
-        run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' src/rust-toolchain.toml)
-          test -n "$channel"
-          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+      - name: Checkout CutKut branding files
+        uses: actions/checkout@v4
+        with:
+          path: cutkut-config
 
-      - name: Install Rust toolchain
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            ndk;28.2.13676358
+
+      - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: ${{ steps.toolchain.outputs.channel }}
           targets: aarch64-linux-android
-
-      - name: Install cargo-ndk
-        uses: taiki-e/cache-cargo-install-action@v2
-        with:
-          tool: cargo-ndk
 
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake libclang-dev
+          sudo apt-get install -y cmake clang lld pkg-config libssl-dev
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
 
       - name: Cache Android FFmpeg
         id: ffmpeg-cache
         uses: actions/cache@v4
         with:
-          path: concat-source/src/vendor/ffmpeg/aarch64-linux-android
-          key: cutcut-ffmpeg-aarch64-linux-android-${{ hashFiles('concat-source/src/scripts/ffmpeg-mobile.sh') }}
+          path: concat/src/vendor/ffmpeg/aarch64-linux-android
+          key: cutkut-ffmpeg-arm64-${{ hashFiles('concat/src/scripts/ffmpeg-mobile.sh') }}
 
       - name: Build Android FFmpeg
         if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
-        working-directory: concat-source
+        working-directory: concat
         run: src/scripts/ffmpeg-mobile.sh aarch64-linux-android
 
       - name: Prepare Android native libraries
-        working-directory: concat-source
+        working-directory: concat
         run: src/scripts/android-libs.sh aarch64-linux-android
 
-      - name: Cache Rust build
+      - name: Cache Rust
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: concat-source/src
-          key: aarch64-linux-android
+          workspaces: concat/android-native
 
-      - name: Setup Java 17
-        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Apply CutKut branding
+        run: |
+          cp -r cutkut-config/scripts concat/
+          cp -r cutkut-config/android-assets concat/
+          cd concat
+          python3 scripts/apply-cutkut-branding.py
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: cutcut-gradle-${{ runner.os }}-${{ hashFiles('concat-source/android-native/**/*.gradle.kts', 'concat-source/android-native/gradle/**', 'concat-source/android-native/gradle.properties') }}
-          restore-keys: |
-            cutcut-gradle-${{ runner.os }}-
+      - name: Build Rust engine and Kotlin bindings
+        working-directory: concat/android-native
+        run: |
+          chmod +x build-rust.sh
+          ./build-rust.sh release
 
-      - name: Build native engine and Android bindings
-        working-directory: concat-source
+      - name: Build branded Android APK
+        working-directory: concat/android-native
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Verify and stage APK
         run: |
           set -euo pipefail
-          android-native/build-rust.sh release aarch64-linux-android
-
-      - name: Build Android release APK
-        working-directory: concat-source/android-native
-        run: |
-          set -euo pipefail
-          ./gradlew --no-daemon assembleRelease -Pabis=arm64-v8a
-
-      - name: Stage APK
-        run: |
-          set -euo pipefail
+          APK="concat/android-native/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
           mkdir -p dist
-          apk="concat-source/android-native/app/build/outputs/apk/release/app-release.apk"
-          test -f "$apk"
-          cp "$apk" dist/CutCut-Android-Engine-Preview.apk
-          sha256sum dist/CutCut-Android-Engine-Preview.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/CutKut-Video-Editor-Android-ARM64.apk
+          sha256sum dist/CutKut-Video-Editor-Android-ARM64.apk > dist/SHA256SUMS.txt
           ls -lh dist
 
-      - name: Upload Android APK
+      - name: Upload CutKut APK
         uses: actions/upload-artifact@v4
         with:
-          name: CutCut-Android-Engine-Preview
+          name: CutKut-Video-Editor-Android-ARM64
           path: dist/*
           if-no-files-found: error
           retention-days: 14
