@@ -61,6 +61,8 @@ downloader.parent.mkdir(parents=True, exist_ok=True)
 downloader.write_text(r'''package app.concat.editor.ui.downloader
 
 import android.os.Environment
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -90,6 +92,23 @@ fun DownloaderScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("Paste a video URL to begin") }
     var running by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
+    var cookiesPath by remember { mutableStateOf<String?>(null) }
+    var cookiesName by remember { mutableStateOf<String?>(null) }
+    val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val target = File(context.filesDir, "yt-dlp-cookies.txt")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("Could not read cookies file")
+                cookiesPath = target.absolutePath
+                cookiesName = "cookies.txt"
+                status = "Cookies file imported and stored privately on this device."
+            } catch (e: Exception) {
+                status = e.message ?: "Could not import cookies file"
+            }
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -100,6 +119,14 @@ fun DownloaderScreen(onBack: () -> Unit) {
             style = ConcatType.caption, color = ConcatColors.fgMuted)
         OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Video URL") },
             singleLine = true, enabled = !running)
+        OutlinedButton(
+            onClick = { cookiesPicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) },
+            enabled = !running,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (cookiesName == null) "Import cookies.txt (optional)" else "Cookies imported") }
+        if (cookiesName != null) {
+            Text("Cookies are stored privately in app storage.", style = ConcatType.caption, color = ConcatColors.fgMuted)
+        }
         Box {
             OutlinedButton(onClick = { expanded = true }, enabled = !running) { Text("Quality: ${quality}p max") }
             DropdownMenu(expanded, { expanded = false }) {
@@ -123,6 +150,7 @@ fun DownloaderScreen(onBack: () -> Unit) {
                             .setOutputTemplate(File(dir, "%(title).180B.%(ext)s").absolutePath)
                             .addOption("-f", "best[height<=${quality}]/best")
                             .addOption("--no-playlist")
+                        cookiesPath?.let { request.addOption("--cookies", it) }
                         YtDlp.executeAsync(request, DownloadProgressCallback { value, eta, _ ->
                             scope.launch {
                                 progress = (value / 100f).coerceIn(0f, 1f)
@@ -136,7 +164,10 @@ fun DownloaderScreen(onBack: () -> Unit) {
                     progress = 1f
                     status = "Saved: ${file.name}\nLocation: Movies/CutKut (app storage). Use Add Media in the editor to import it."
                 } catch (e: Exception) {
-                    status = e.cause?.message ?: e.message ?: "Download failed"
+                    val detail = e.cause?.message ?: e.message ?: "Download failed"
+                    status = if (detail.contains("403", ignoreCase = true)) {
+                        "The website refused the media request (HTTP 403). An optional cookies.txt file may help when the site requires your own authorized session, but some YouTube 403 errors are caused by server-side restrictions and cannot be fixed by this app. Details: " + detail
+                    } else detail
                 } finally { running = false }
             }
         }, enabled = !running && url.trim().startsWith("https://"), modifier = Modifier.fillMaxWidth()) {
