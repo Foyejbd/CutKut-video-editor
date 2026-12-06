@@ -1,4 +1,5 @@
 name: CutKut Video Editor - Android ARM64
+# Rebuild on the latest feature integration changes.
 
 on:
   workflow_dispatch:
