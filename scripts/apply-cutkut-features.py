@@ -243,20 +243,21 @@ activity.write_text(m)
 
 print("CutKut feature patches applied.")
 
-# Add practical creator presets to the existing native crop and animation panels.
-panels = app / "src/main/java/app/concat/editor/ui/editor/Panels.kt"
-p = panels.read_text()
-crop_anchor = """        actions = {
-            ChoiceChip(stringResource(R.string.phoneCommon_reset), false, onClick = {
+# Add practical creator presets to the correct native crop and animation source files.
+look = app / "src/main/java/app/concat/editor/ui/editor/ClipLook.kt"
+l = look.read_text()
+if "Center 9:16" not in l:
+    crop_start = l.index("fun CropPanel(")
+    crop_end = l.index("/** The shapes a mask", crop_start)
+    crop = l[crop_start:crop_end]
+    reset = """            ChoiceChip(stringResource(R.string.phoneCommon_reset), false, onClick = {
                 left = 0f; top = 0f; right = 0f; bottom = 0f
                 send()
             })
-        },
 """
-if "Center 9:16" not in p:
-    if crop_anchor not in p: sys.exit("CropPanel actions anchor not found")
-    p = p.replace(crop_anchor, """        actions = {
-            ChoiceChip("Center 9:16", false, onClick = {
+    if reset not in crop:
+        sys.exit("CropPanel reset action not found in ClipLook.kt")
+    crop = crop.replace(reset, """            ChoiceChip("Center 9:16", false, onClick = {
                 left = 0.342f; right = 0.342f; top = 0f; bottom = 0f
                 send()
             })
@@ -264,13 +265,44 @@ if "Center 9:16" not in p:
                 left = 0.21875f; right = 0.21875f; top = 0f; bottom = 0f
                 send()
             })
-            ChoiceChip(stringResource(R.string.phoneCommon_reset), false, onClick = {
-                left = 0f; top = 0f; right = 0f; bottom = 0f
-                send()
-            })
-        },
+""" + reset, 1)
+    l = l[:crop_start] + crop + l[crop_end:]
+if "Auto Zoom" not in l:
+    anchor = """    ToolPanel(stringResource(R.string.phoneClipLook_animation), onClose = onClose, onConfirm = onClose) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+"""
+    if anchor not in l: sys.exit("AnimationPanel header anchor not found in ClipLook.kt")
+    l = l.replace(anchor, """    ToolPanel(stringResource(R.string.phoneClipLook_animation), onClose = onClose, onConfirm = onClose) {
+        ChoiceChip("Auto Zoom", false, onClick = {
+            kinds[Phase.Enter] = "zoom-in"
+            seconds[Phase.Enter] = 0.6f
+            kinds[Phase.Loop] = "breathe"
+            seconds[Phase.Loop] = 1.2f
+            shown = "zoom-in"
+            length = 0.6f
+            phase = Phase.Enter
+            send()
+        })
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
 """, 1)
+look.write_text(l)
+
+# Keep the 1.5x speed preset explicit and easy to find in Panels.kt.
+panels = app / "src/main/java/app/concat/editor/ui/editor/Panels.kt"
+p = panels.read_text()
+if "ChoiceChip(\"Quick 1.5x\"" not in p:
+    speed_anchor = """        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            for (speed in SPEEDS) {
+"""
+    if speed_anchor not in p: sys.exit("SpeedPanel preset anchor not found in Panels.kt")
+    p = p.replace(speed_anchor, """        ChoiceChip("Quick 1.5x", abs(clip.speed - 1.5) < 1e-3, onClick = {
+            rail = log2(1.5).toFloat()
+            onApply(1.5)
+        })
+""" + speed_anchor, 1)
 panels.write_text(p)
+
+print("CutKut creator presets applied to ClipLook.kt and Panels.kt.")
 
 look = app / "src/main/java/app/concat/editor/ui/editor/ClipLook.kt"
 l = look.read_text()
