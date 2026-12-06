@@ -230,16 +230,16 @@ activity = app / "src/main/java/app/concat/editor/MainActivity.kt"
 m = activity.read_text()
 if "DownloaderScreen" not in m:
     m = m.replace("import app.concat.editor.ui.editor.EditorScreen",
-                  "import app.concat.editor.ui.editor.EditorScreen\\nimport app.concat.editor.ui.downloader.DownloaderScreen", 1)
+                  "import app.concat.editor.ui.editor.EditorScreen\nimport app.concat.editor.ui.downloader.DownloaderScreen", 1)
 if "var downloader by rememberSaveable" not in m:
     m = m.replace("var settings by rememberSaveable { mutableStateOf(false) }",
-                  "var settings by rememberSaveable { mutableStateOf(false) }\\n                var downloader by rememberSaveable { mutableStateOf(false) }", 1)
+                  "var settings by rememberSaveable { mutableStateOf(false) }\n                var downloader by rememberSaveable { mutableStateOf(false) }", 1)
 if "DownloaderScreen(onBack" not in m:
     m = m.replace("if (path == null && settings) {",
-                  "if (path == null && downloader) {\\n                    DownloaderScreen(onBack = { downloader = false })\\n                } else if (path == null && settings) {", 1)
+                  "if (path == null && downloader) {\n                    DownloaderScreen(onBack = { downloader = false })\n                } else if (path == null && settings) {", 1)
 if "onDownloader = { downloader = true }" not in m:
     m = m.replace("onSettings = { settings = true },",
-                  "onSettings = { settings = true },\\n                        onDownloader = { downloader = true },", 1)
+                  "onSettings = { settings = true },\n                        onDownloader = { downloader = true },", 1)
 if "onDownloader = { downloader = true }" not in m:
     sys.exit("MainActivity ProjectsScreen navigation anchor not found")
 activity.write_text(m)
