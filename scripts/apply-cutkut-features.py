@@ -48,19 +48,11 @@ if "pickForClipping" not in s:
 ''',1)
 editor.write_text(s)
 g=gradle.read_text()
-if "com.github.ffmpegkit-maintained:yt-dlp-android:v2.0.2" not in g:
+if "dev.ffmpegkit-maintained:yt-dlp-android:2.0.2" not in g:
     anchor='    implementation("net.java.dev.jna:jna:5.15.0@aar")\n'
     if anchor not in g: sys.exit("Gradle dependency anchor not found")
-    g=g.replace(anchor,anchor+'    implementation("com.github.ffmpegkit-maintained:yt-dlp-android:v2.0.2")\n',1)
+    g=g.replace(anchor,anchor+'    implementation("dev.ffmpegkit-maintained:yt-dlp-android:2.0.2")\n',1)
 gradle.write_text(g)
-
-settings = root / "android-native/settings.gradle.kts"
-st = settings.read_text()
-if "https://jitpack.io" not in st:
-    anchor = "        mavenCentral()\n    }\n}"
-    if anchor not in st: sys.exit("Gradle settings repository anchor not found")
-    st = st.replace(anchor, "        mavenCentral()\n        maven { url = uri(\"https://jitpack.io\") }\n    }\n}", 1)
-settings.write_text(st)
 
 print("CutKut clipping and downloader dependency patch applied.")
 
@@ -157,7 +149,10 @@ fun DownloaderScreen(onBack: () -> Unit) {
                         YtDlp.init(context.applicationContext)
                         val request = YtDlpRequest(url.trim())
                             .setOutputTemplate(File(dir, "%(title).180B.%(ext)s").absolutePath)
-                            .addOption("-f", "best[height<=${quality}]/best")
+                            .addOption("-f", "bestvideo[height<=${quality}]+bestaudio/best[height<=${quality}]/best")
+                            .addOption("--merge-output-format", "mp4")
+                            .addOption("--remux-video", "mp4")
+                            .addOption("--newline")
                             .addOption("--no-playlist")
                         cookiesPath?.let { request.addOption("--cookies", it) }
                         YtDlp.executeAsync(request, DownloadProgressCallback { value, eta, _ ->
@@ -174,8 +169,10 @@ fun DownloaderScreen(onBack: () -> Unit) {
                     status = "Saved: ${file.name}\nLocation: Movies/CutKut (app storage). Use Add Media in the editor to import it."
                 } catch (e: Exception) {
                     val detail = e.cause?.message ?: e.message ?: "Download failed"
-                    status = if (detail.contains("403", ignoreCase = true)) {
-                        "The website refused the media request (HTTP 403). An optional cookies.txt file may help when the site requires your own authorized session, but some YouTube 403 errors are caused by server-side restrictions and cannot be fixed by this app. Details: " + detail
+                    status = if (detail.contains("403", ignoreCase = true) && url.contains("youtube", ignoreCase = true)) {
+                        "YouTube returned HTTP 403. This free Android yt-dlp build does not include curl-cffi TLS impersonation or a YouTube PO-token provider, so some videos cannot be downloaded from this app. Cookies alone may not fix this. Try a supported direct video URL or another permitted source. Details: " + detail
+                    } else if (detail.contains("403", ignoreCase = true)) {
+                        "The source refused the download request (HTTP 403). Check whether the URL is public and whether you have permission to download it. Details: " + detail
                     } else detail
                 } finally { running = false }
             }
@@ -245,3 +242,72 @@ if "onDownloader = { downloader = true }" not in m:
 activity.write_text(m)
 
 print("CutKut feature patches applied.")
+
+# Add practical creator presets to the existing native crop and animation panels.
+panels = app / "src/main/java/app/concat/editor/ui/editor/Panels.kt"
+p = panels.read_text()
+crop_anchor = """        actions = {
+            ChoiceChip(stringResource(R.string.phoneCommon_reset), false, onClick = {
+                left = 0f; top = 0f; right = 0f; bottom = 0f
+                send()
+            })
+        },
+"""
+if "Center 9:16" not in p:
+    if crop_anchor not in p: sys.exit("CropPanel actions anchor not found")
+    p = p.replace(crop_anchor, """        actions = {
+            ChoiceChip("Center 9:16", false, onClick = {
+                left = 0.342f; right = 0.342f; top = 0f; bottom = 0f
+                send()
+            })
+            ChoiceChip("Center square", false, onClick = {
+                left = 0.21875f; right = 0.21875f; top = 0f; bottom = 0f
+                send()
+            })
+            ChoiceChip(stringResource(R.string.phoneCommon_reset), false, onClick = {
+                left = 0f; top = 0f; right = 0f; bottom = 0f
+                send()
+            })
+        },
+""", 1)
+panels.write_text(p)
+
+look = app / "src/main/java/app/concat/editor/ui/editor/ClipLook.kt"
+l = look.read_text()
+if "Auto Zoom" not in l:
+    anchor = """    ToolPanel(stringResource(R.string.phoneClipLook_animation), onClose = onClose, onConfirm = onClose) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+"""
+    if anchor not in l: sys.exit("AnimationPanel header anchor not found")
+    l = l.replace(anchor, """    ToolPanel(stringResource(R.string.phoneClipLook_animation), onClose = onClose, onConfirm = onClose) {
+        ChoiceChip("Auto Zoom", false, onClick = {
+            kinds[Phase.Enter] = "zoom-in"
+            seconds[Phase.Enter] = 0.6f
+            kinds[Phase.Loop] = "breathe"
+            seconds[Phase.Loop] = 1.2f
+            shown = "zoom-in"
+            length = 0.6f
+            phase = Phase.Enter
+            send()
+        })
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+""", 1)
+look.write_text(l)
+
+# Keep the 1.5x speed preset explicit and easy to find in the existing panel.
+panels_text = panels.read_text()
+speed_anchor = """        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            for (speed in SPEEDS) {
+"""
+if "ChoiceChip(\"Quick 1.5x\"" not in panels_text:
+    if speed_anchor not in panels_text: sys.exit("SpeedPanel preset anchor not found")
+    panels_text = panels_text.replace(speed_anchor, """        ChoiceChip("Quick 1.5x", abs(clip.speed - 1.5) < 1e-3, onClick = {
+            rail = log2(1.5).toFloat()
+            onApply(1.5)
+        })
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            for (speed in SPEEDS) {
+""", 1)
+panels.write_text(panels_text)
+
+print("CutKut creator presets and downloader format handling applied.")
