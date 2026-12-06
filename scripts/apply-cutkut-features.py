@@ -344,20 +344,6 @@ if "Auto Zoom" not in l:
 """, 1)
 look.write_text(l)
 
-# Keep the 1.5x speed preset explicit and easy to find in the existing panel.
-panels_text = panels.read_text()
-speed_anchor = """        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            for (speed in SPEEDS) {
-"""
-if "ChoiceChip(\"Quick 1.5x\"" not in panels_text:
-    if speed_anchor not in panels_text: sys.exit("SpeedPanel preset anchor not found")
-    panels_text = panels_text.replace(speed_anchor, """        ChoiceChip("Quick 1.5x", abs(clip.speed - 1.5) < 1e-3, onClick = {
-            rail = log2(1.5).toFloat()
-            onApply(1.5)
-        })
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            for (speed in SPEEDS) {
-""", 1)
-panels.write_text(panels_text)
-
-print("CutKut creator presets and downloader format handling applied.")
+# The upstream speed panel already exposes the supported speed choices.
+# Do not patch it again here: the earlier duplicate referenced an undefined variable.
+print("CutKut crop and auto-zoom presets applied.")
