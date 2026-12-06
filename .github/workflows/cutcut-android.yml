@@ -1,5 +1,6 @@
 name: CutKut Video Editor - Android ARM64
 # Rebuild on the latest feature integration changes.
+# Validate corrected crop preset source targeting.
 # Includes creator presets and MP4 format-selection improvements.
 
 on:
