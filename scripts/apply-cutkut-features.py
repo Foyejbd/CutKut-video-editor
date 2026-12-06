@@ -149,10 +149,9 @@ fun DownloaderScreen(onBack: () -> Unit) {
                         YtDlp.init(context.applicationContext)
                         val request = YtDlpRequest(url.trim())
                             .setOutputTemplate(File(dir, "%(title).180B.%(ext)s").absolutePath)
-                            .addOption("-f", "bestvideo[height<=${quality}]+bestaudio/best[height<=${quality}]/best")
-                            .addOption("--merge-output-format", "mp4")
-                            .addOption("--remux-video", "mp4")
+                            .addOption("-f", "best[height<=${quality}][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]")
                             .addOption("--newline")
+                            .addOption("--no-part")
                             .addOption("--no-playlist")
                         cookiesPath?.let { request.addOption("--cookies", it) }
                         YtDlp.executeAsync(request, DownloadProgressCallback { value, eta, _ ->
@@ -199,6 +198,29 @@ if "DownloaderScreen" not in m:
 activity.write_text(m)
 
 
+
+# Add a dedicated Video Clipping entry immediately below the existing home quick actions.
+projects = app / "src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt"
+p = projects.read_text()
+if 'QuickAction(ConcatIcons.Frame, "Video Clipping"' not in p:
+    anchor = """        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                QuickAction(ConcatIcons.Rows, stringResource(R.string.mediaPane_autoCaptions), Modifier.weight(1f)) { creating = "captions" }
+                QuickAction(ConcatIcons.Waveform, stringResource(R.string.speech_textToSpeech), Modifier.weight(1f)) { creating = "speech" }
+                QuickAction(ConcatIcons.Slot, stringResource(R.string.mediaPane_templates), Modifier.weight(1f)) { templates = true }
+            }
+        }
+"""
+    if anchor not in p: sys.exit("ProjectsScreen home quick-action row not found")
+    p = p.replace(anchor, anchor + """        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                QuickAction(ConcatIcons.Frame, "Video Clipping", Modifier.weight(1f)) { creating = "clip" }
+                Spacer(Modifier.weight(2f))
+            }
+        }
+""", 1)
+projects.write_text(p)
+
 # Open the existing media picker when Video Clipping is selected.
 e = editor.read_text()
 if "pickForClipping" not in e:
@@ -212,11 +234,21 @@ if "pickForClipping" not in e:
         if (uri != null) model.import(listOf(uri), audio = false)
     }
     var askedForClip by remember { mutableStateOf(startTool != "clip") }
+    var clippingPresetApplied by remember { mutableStateOf(false) }
     LaunchedEffect(view != null, startTool) {
         if (askedForClip || view == null || startTool != "clip") return@LaunchedEffect
         askedForClip = true
         if (view.clips.isEmpty()) {
             pickForClipping.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+        }
+    }
+    LaunchedEffect(view?.clips?.size, startTool) {
+        val clip = view?.clips?.firstOrNull { it.kind != ClipKind.Audio }
+        if (startTool == "clip" && clip != null && !clippingPresetApplied) {
+            clippingPresetApplied = true
+            model.select(clip.id)
+            model.setSpeed(1.5)
+            panel = Panel.Speed
         }
     }
 """, 1)
@@ -243,10 +275,10 @@ activity.write_text(m)
 
 print("CutKut feature patches applied.")
 
-# Add practical creator presets to the correct native crop and animation source files.
+# Add practical crop and zoom presets in the editor's actual ClipLook.kt source.
 look = app / "src/main/java/app/concat/editor/ui/editor/ClipLook.kt"
 l = look.read_text()
-if "Center 9:16" not in l:
+if "Auto 9:16" not in l:
     crop_start = l.index("fun CropPanel(")
     crop_end = l.index("/** The shapes a mask", crop_start)
     crop = l[crop_start:crop_end]
@@ -255,13 +287,12 @@ if "Center 9:16" not in l:
                 send()
             })
 """
-    if reset not in crop:
-        sys.exit("CropPanel reset action not found in ClipLook.kt")
-    crop = crop.replace(reset, """            ChoiceChip("Center 9:16", false, onClick = {
+    if reset not in crop: sys.exit("CropPanel reset action not found")
+    crop = crop.replace(reset, """            ChoiceChip("Auto 9:16", false, onClick = {
                 left = 0.342f; right = 0.342f; top = 0f; bottom = 0f
                 send()
             })
-            ChoiceChip("Center square", false, onClick = {
+            ChoiceChip("Auto Square", false, onClick = {
                 left = 0.21875f; right = 0.21875f; top = 0f; bottom = 0f
                 send()
             })
@@ -271,7 +302,7 @@ if "Auto Zoom" not in l:
     anchor = """    ToolPanel(stringResource(R.string.phoneClipLook_animation), onClose = onClose, onConfirm = onClose) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
 """
-    if anchor not in l: sys.exit("AnimationPanel header anchor not found in ClipLook.kt")
+    if anchor not in l: sys.exit("AnimationPanel header anchor not found")
     l = l.replace(anchor, """    ToolPanel(stringResource(R.string.phoneClipLook_animation), onClose = onClose, onConfirm = onClose) {
         ChoiceChip("Auto Zoom", false, onClick = {
             kinds[Phase.Enter] = "zoom-in"
@@ -287,21 +318,8 @@ if "Auto Zoom" not in l:
 """, 1)
 look.write_text(l)
 
-# Keep the 1.5x speed preset explicit and easy to find in Panels.kt.
-panels = app / "src/main/java/app/concat/editor/ui/editor/Panels.kt"
-p = panels.read_text()
-if "ChoiceChip(\"Quick 1.5x\"" not in p:
-    speed_anchor = """        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            for (speed in SPEEDS) {
-"""
-    if speed_anchor not in p: sys.exit("SpeedPanel preset anchor not found in Panels.kt")
-    p = p.replace(speed_anchor, """        ChoiceChip("Quick 1.5x", abs(clip.speed - 1.5) < 1e-3, onClick = {
-            rail = log2(1.5).toFloat()
-            onApply(1.5)
-        })
-""" + speed_anchor, 1)
-panels.write_text(p)
-
+# Existing SPEEDS already includes 1.5x; no duplicate control is needed.
+print("CutKut clipping entry, 1.5x startup preset, crop presets and auto zoom patched.")
 print("CutKut creator presets applied to ClipLook.kt and Panels.kt.")
 
 look = app / "src/main/java/app/concat/editor/ui/editor/ClipLook.kt"
