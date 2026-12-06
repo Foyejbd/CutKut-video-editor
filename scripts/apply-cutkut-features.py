@@ -191,3 +191,81 @@ if "DownloaderScreen" not in m:
     m = m.replace("onSettings = { settings = true },",
                   "onSettings = { settings = true },\n                        onDownloader = { downloader = true },", 1)
 activity.write_text(m)
+
+# Extend the native editor with a direct camera capture action and creator shortcuts.
+editor = app / "src/main/java/app/concat/editor/ui/editor/EditorScreen.kt"
+e = editor.read_text()
+imports = "import android.app.Application\\n"
+if "import android.provider.MediaStore" not in e:
+    if imports not in e: sys.exit("EditorScreen Application import anchor not found")
+    e = e.replace(imports, imports + "import android.content.ContentValues\\nimport android.net.Uri\\nimport android.os.Build\\nimport android.provider.MediaStore\\n", 1)
+
+picker_anchor = """    val pickReplacementSound = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        model.replace(uri)
+    }
+"""
+camera_code = picker_anchor + """    var cameraOutput by remember { mutableStateOf<Uri?>(null) }
+    val captureVideo = rememberLauncherForActivityResult(ActivityResultContracts.TakeVideo()) { saved ->
+        val uri = cameraOutput
+        cameraOutput = null
+        if (saved && uri != null) {
+            model.import(listOf(uri), audio = false)
+        } else if (uri != null) {
+            application.contentResolver.delete(uri, null, null)
+        }
+    }
+    fun recordVideo() {
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, "CutKut_Recording_${System.currentTimeMillis()}.mp4")
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/CutKut")
+        }
+        val uri = application.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+        if (uri == null) {
+            model.dismissMessage()
+        } else {
+            cameraOutput = uri
+            captureVideo.launch(uri)
+        }
+    }
+"""
+if "val captureVideo = rememberLauncherForActivityResult" not in e:
+    if picker_anchor not in e: sys.exit("EditorScreen picker anchor not found")
+    e = e.replace(picker_anchor, camera_code, 1)
+
+class_anchor = """    val addAudio: () -> Unit,
+    /** A file picked to stand in for the selected clip's: a sound file when true. */
+"""
+class_replacement = """    val addAudio: () -> Unit,
+    val addCamera: () -> Unit,
+    /** A file picked to stand in for the selected clip's: a sound file when true. */
+"""
+if "val addCamera: () -> Unit" not in e:
+    if class_anchor not in e: sys.exit("ToolActions addAudio anchor not found")
+    e = e.replace(class_anchor, class_replacement, 1)
+
+action_anchor = """                            addAudio = { pickAudio.launch(arrayOf("audio/*")) },
+                            replace = { sound ->
+"""
+action_replacement = """                            addAudio = { pickAudio.launch(arrayOf("audio/*")) },
+                            addCamera = ::recordVideo,
+                            replace = { sound ->
+"""
+if "addCamera = ::recordVideo" not in e:
+    if action_anchor not in e: sys.exit("ToolActions construction audio anchor not found")
+    e = e.replace(action_anchor, action_replacement, 1)
+
+root_anchor = """                Tool(ConcatIcons.Razor, stringResource(R.string.titleBar_edit), onClick = a.selectMain),
+                Tool(ConcatIcons.Music, stringResource(R.string.common_audio)) { a.setMenu(Menu.Audio) },
+"""
+root_replacement = """                Tool(ConcatIcons.Razor, stringResource(R.string.titleBar_edit), onClick = a.selectMain),
+                Tool(ConcatIcons.Wand, "Auto Zoom") { a.selectMain(); a.openPanel(Panel.Animation) },
+                Tool(ConcatIcons.Frame, "Crop") { a.selectMain(); a.openPanel(Panel.Crop) },
+                Tool(ConcatIcons.Import, "Camera", onClick = a.addCamera),
+                Tool(ConcatIcons.Music, stringResource(R.string.common_audio)) { a.setMenu(Menu.Audio) },
+"""
+if '"Auto Zoom"' not in e:
+    if root_anchor not in e: sys.exit("Root toolbar anchor not found")
+    e = e.replace(root_anchor, root_replacement, 1)
+
+editor.write_text(e)
