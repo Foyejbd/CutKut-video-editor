@@ -60,18 +60,23 @@ jobs:
           cp gsmDos/app/src/main/java/com/winlator/DashboardActivity.java winlator-upstream/app/src/main/java/com/winlator/DashboardActivity.java
           python3 - <<'PY'
           from pathlib import Path
-          import re
           manifest = Path("winlator-upstream/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
-          main = re.search(r'(<activity android:name="com\.winlator\.MainActivity".*?</activity>)', text, re.S)
-          if not main:
+          start = text.find('<activity android:name="com.winlator.MainActivity"')
+          if start < 0:
               raise SystemExit("Cannot find upstream MainActivity manifest entry")
-          block = main.group(1)
-          launcher = re.search(r'\s*<intent-filter>\s*<action android:name="android\.intent\.action\.MAIN"\s*/>\s*<category android:name="android\.intent\.category\.LAUNCHER"\s*/>\s*</intent-filter>', block)
-          if not launcher:
+          end = text.find("</activity>", start)
+          if end < 0:
+              raise SystemExit("MainActivity closing tag missing")
+          end += len("</activity>")
+          block = text[start:end]
+          filter_start = block.find("<intent-filter>")
+          filter_end = block.find("</intent-filter>", filter_start)
+          if filter_start < 0 or filter_end < 0:
               raise SystemExit("Cannot find upstream launcher intent filter")
-          block = block[:launcher.start()] + block[launcher.end():]
-          text = text[:main.start()] + block + text[main.end():]
+          filter_end += len("</intent-filter>")
+          block = block[:filter_start] + block[filter_end:]
+          text = text[:start] + block + text[end:]
           dashboard = '''        <activity android:name="com.winlator.DashboardActivity"
               android:exported="true"
               android:theme="@style/AppThemeDark"
@@ -83,11 +88,7 @@ jobs:
               </intent-filter>
           </activity>
           '''
-          text = text.replace('<application', '<application', 1)
-          insert = text.find('        <activity android:name="com.winlator.MainActivity"')
-          if insert < 0:
-              raise SystemExit("Cannot insert gsmDos dashboard activity")
-          text = text[:insert] + dashboard + text[insert:]
+          text = text[:start] + dashboard + text[start:]
           manifest.write_text(text)
           PY
 
