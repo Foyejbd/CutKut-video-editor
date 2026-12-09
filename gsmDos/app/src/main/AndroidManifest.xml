@@ -2,6 +2,8 @@
     <application
         android:allowBackup="true"
         android:label="gsmDos"
+        android:icon="@drawable/ic_gsmdos"
+        android:roundIcon="@drawable/ic_gsmdos"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
