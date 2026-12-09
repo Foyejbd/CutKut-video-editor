@@ -25,7 +25,7 @@ data class RuntimeStatus(
     val graphicsRecommendation: String
 ) {
     val ready: Boolean
-        get() = isArm64 && hasProot && hasBox64 && hasWine && hasWine64 && hasMsiexec
+        get() = isArm64 && hasProot && hasBox64 && hasBox86 && hasWine && hasWine64 && hasMsiexec
 
     val summary: String
         get() = if (ready) "Runtime components detected" else "Runtime package incomplete"
@@ -37,7 +37,7 @@ data class RuntimeStatus(
             val root = File(runtime, "rootfs")
             val wineBin = File(root, "opt/wine/bin")
             val abi = Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }
-            val gpu = (Build.HARDWARE + " " + Build.BOARD + " " + Build.SOC_MODEL).lowercase()
+            val gpu = (Build.HARDWARE + " " + Build.BOARD + " " + Build.MODEL).lowercase()
             val renderer = when {
                 "adreno" in gpu || "qcom" in gpu -> "Adreno: Turnip when compatible; VirGL/Vortek fallback"
                 "mali" in gpu || "mt" in gpu || "mediatek" in gpu -> "Mali: VirGL/Vortek compatibility path; validate per GPU"
