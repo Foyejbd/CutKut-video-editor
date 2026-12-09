@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.gsm dos.app".replace(" ", "")
+    namespace = "com.gsmdos"
     compileSdk = 35
 
     defaultConfig {
