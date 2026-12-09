@@ -1,5 +1,6 @@
 package com.winlator;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -43,7 +44,9 @@ public final class AutoContainerBootstrap {
 
             try {
                 JSONObject data = new JSONObject();
-                long memoryGb = Runtime.getRuntime().maxMemory() / (1024L * 1024L * 1024L);
+                ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+                ((ActivityManager)app.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(memory);
+                long memoryGb = memory.totalMem / (1024L * 1024L * 1024L);
                 data.put("name", "gsmDos - Auto");
                 data.put("screenSize", memoryGb >= 6 ? Container.DEFAULT_SCREEN_SIZE : "960x540");
                 data.put("envVars", Container.DEFAULT_ENV_VARS);
