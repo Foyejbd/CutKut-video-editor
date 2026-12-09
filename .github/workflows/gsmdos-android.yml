@@ -61,7 +61,8 @@ jobs:
           cp gsmDos/app/src/main/java/com/winlator/AutoContainerBootstrap.java winlator-upstream/app/src/main/java/com/winlator/AutoContainerBootstrap.java
           python3 - <<'PY'
           from pathlib import Path
-          manifest = Path("winlator-upstream/app/src/main/AndroidManifest.xml")
+          root = Path("winlator-upstream")
+          manifest = root / "app/src/main/AndroidManifest.xml"
           text = manifest.read_text()
           start = text.find('<activity android:name="com.winlator.MainActivity"')
           if start < 0:
