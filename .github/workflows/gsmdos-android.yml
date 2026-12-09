@@ -58,6 +58,7 @@ jobs:
           cp gsmDos/app/src/main/res/drawable/ic_gsmdos.xml winlator-upstream/app/src/main/res/drawable/ic_launcher_foreground.xml
           mkdir -p winlator-upstream/app/src/main/java/com/winlator
           cp gsmDos/app/src/main/java/com/winlator/DashboardActivity.java winlator-upstream/app/src/main/java/com/winlator/DashboardActivity.java
+          cp gsmDos/app/src/main/java/com/winlator/AutoContainerBootstrap.java winlator-upstream/app/src/main/java/com/winlator/AutoContainerBootstrap.java
           python3 - <<'PY'
           from pathlib import Path
           manifest = Path("winlator-upstream/app/src/main/AndroidManifest.xml")
@@ -90,6 +91,22 @@ jobs:
           '''
           text = text[:start] + dashboard + text[start:]
           manifest.write_text(text)
+
+          containers = root / "app/src/main/java/com/winlator/ContainersFragment.java"
+          source = containers.read_text()
+          old_call = "        loadContainersList();"
+          new_call = """        loadContainersList();
+                  AutoContainerBootstrap.ensureDefaultContainer(getContext(), () -> {
+                      if (isAdded()) {
+                          manager = new com.winlator.container.ContainerManager(getContext());
+                          loadContainersList();
+                      }
+                  });"""
+          if "AutoContainerBootstrap.ensureDefaultContainer" not in source:
+              if old_call not in source:
+                  raise SystemExit("Cannot find ContainersFragment load point")
+              source = source.replace(old_call, new_call, 1)
+              containers.write_text(source)
           PY
 
       - name: Build full gsmDos runtime APK
