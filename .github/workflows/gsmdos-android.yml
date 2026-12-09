@@ -63,11 +63,11 @@ jobs:
           import re
           manifest = Path("winlator-upstream/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
-          main = re.search(r'(<activity android:name="com\\.winlator\\.MainActivity".*?</activity>)', text, re.S)
+          main = re.search(r'(<activity android:name="com\.winlator\.MainActivity".*?</activity>)', text, re.S)
           if not main:
               raise SystemExit("Cannot find upstream MainActivity manifest entry")
           block = main.group(1)
-          launcher = re.search(r'\\s*<intent-filter>\\s*<action android:name="android\\.intent\\.action\\.MAIN"\\s*/>\\s*<category android:name="android\\.intent\\.category\\.LAUNCHER"\\s*/>\\s*</intent-filter>', block)
+          launcher = re.search(r'\s*<intent-filter>\s*<action android:name="android\.intent\.action\.MAIN"\s*/>\s*<category android:name="android\.intent\.category\.LAUNCHER"\s*/>\s*</intent-filter>', block)
           if not launcher:
               raise SystemExit("Cannot find upstream launcher intent filter")
           block = block[:launcher.start()] + block[launcher.end():]
