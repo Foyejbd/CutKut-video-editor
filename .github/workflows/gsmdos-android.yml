@@ -56,6 +56,40 @@ jobs:
           strings.write_text(text.replace(old, '<string name="app_name">gsmDos</string>', 1))
           PY
           cp gsmDos/app/src/main/res/drawable/ic_gsmdos.xml winlator-upstream/app/src/main/res/drawable/ic_launcher_foreground.xml
+          mkdir -p winlator-upstream/app/src/main/java/com/winlator
+          cp gsmDos/app/src/main/java/com/winlator/DashboardActivity.java winlator-upstream/app/src/main/java/com/winlator/DashboardActivity.java
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("winlator-upstream/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          main = re.search(r'(<activity android:name="com\\.winlator\\.MainActivity".*?</activity>)', text, re.S)
+          if not main:
+              raise SystemExit("Cannot find upstream MainActivity manifest entry")
+          block = main.group(1)
+          launcher = re.search(r'\\s*<intent-filter>\\s*<action android:name="android\\.intent\\.action\\.MAIN"\\s*/>\\s*<category android:name="android\\.intent\\.category\\.LAUNCHER"\\s*/>\\s*</intent-filter>', block)
+          if not launcher:
+              raise SystemExit("Cannot find upstream launcher intent filter")
+          block = block[:launcher.start()] + block[launcher.end():]
+          text = text[:main.start()] + block + text[main.end():]
+          dashboard = '''        <activity android:name="com.winlator.DashboardActivity"
+              android:exported="true"
+              android:theme="@style/AppThemeDark"
+              android:screenOrientation="sensor"
+              android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation">
+              <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+              </intent-filter>
+          </activity>
+          '''
+          text = text.replace('<application', '<application', 1)
+          insert = text.find('        <activity android:name="com.winlator.MainActivity"')
+          if insert < 0:
+              raise SystemExit("Cannot insert gsmDos dashboard activity")
+          text = text[:insert] + dashboard + text[insert:]
+          manifest.write_text(text)
+          PY
 
       - name: Build full gsmDos runtime APK
         working-directory: winlator-upstream
