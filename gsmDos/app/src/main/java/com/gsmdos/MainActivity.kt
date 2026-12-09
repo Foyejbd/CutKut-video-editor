@@ -57,13 +57,23 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, dp(18))
         })
 
+        val runtime = RuntimeStatus.inspect(filesDir)
         root.addView(TextView(this).apply {
-            text = "WINDOWS RUNTIME  •  NOT INSTALLED"
+            text = "WINDOWS RUNTIME  •  ${runtime.summary.uppercase()}"
             textSize = 12f
-            setTextColor(Color.rgb(255, 205, 110))
+            setTextColor(if (runtime.ready) Color.rgb(90, 225, 160) else Color.rgb(255, 205, 110))
             setPadding(dp(14), dp(14), dp(14), dp(14))
             setBackgroundColor(panel)
+            setOnClickListener { showRuntimeDetails(RuntimeStatus.inspect(filesDir)) }
         }, LinearLayout.LayoutParams(-1, -2))
+
+        val runtimeButton = Button(this).apply {
+            text = "▣   Runtime Manager"
+            setOnClickListener { showRuntimeDetails(RuntimeStatus.inspect(filesDir)) }
+        }
+        root.addView(runtimeButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(8)
+        })
 
         val importButton = Button(this).apply {
             text = "＋   Import EXE / MSI / BAT / CMD"
@@ -145,6 +155,28 @@ class MainActivity : Activity() {
                 bottomMargin = dp(8)
             })
         }
+    }
+
+    private fun showRuntimeDetails(status: RuntimeStatus) {
+        val details = """
+            ARM64 host: ${status.isArm64}
+            PRoot: ${status.hasProot}
+            Box64 (x86-64): ${status.hasBox64}
+            Box86 (x86 32-bit): ${status.hasBox86}
+            Wine 32-bit: ${status.hasWine}
+            Wine 64-bit: ${status.hasWine64}
+            MSI installer: ${status.hasMsiexec}
+
+            Graphics guidance:
+            ${status.graphicsRecommendation}
+
+            Runtime binaries are not bundled in this APK. Wine, Box, rootfs, graphics, audio and input dependencies still need to be integrated and tested.
+        """.trimIndent()
+        AlertDialog.Builder(this)
+            .setTitle("gsmDos Runtime Manager")
+            .setMessage(details)
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     private fun showFileDetails(item: WindowsFile) {
