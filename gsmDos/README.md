@@ -43,3 +43,14 @@ The current APK includes:
 - Existing EXE/MSI/BAT/CMD file library
 
 **The Windows runtime is not yet bundled or executable.** The status screen reports missing runtime components. A compatible, license-compliant Wine/Box/rootfs package and native Android integration are still required before launching Windows applications.
+
+
+## Full runtime build (Winlator-based)
+
+The full-runtime workflow now builds from the upstream Winlator Android source at the pinned commit documented in [WINLATOR_UPSTREAM.md](WINLATOR_UPSTREAM.md). The upstream project already contains its runtime assets, including the root filesystem, Box64 package, Wine components, graphics-driver packages, audio assets and DirectX wrappers. These are packaged by the upstream Android app build rather than copied as loose files into this repository.
+
+Run **gsmDos Full Winlator Runtime APK** in GitHub Actions. Download the `gsmDos-full-runtime-apk` artifact. The APK is named `gsmDos-runtime-debug.apk`.
+
+The workflow applies gsmDos app-name, application-ID and launcher-icon branding. The full Winlator environment is the runtime engine; this is not yet a merge of every Winlator screen into the original lightweight gsmDos launcher. See the upstream and third-party license notes before redistributing.
+
+The runtime APK is substantially larger than the earlier launcher prototype. First launch performs Winlator's own system-file installation, so allow time and sufficient free storage. Compatibility depends on the device GPU and the Windows application.
