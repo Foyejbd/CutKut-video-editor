@@ -30,3 +30,16 @@ Open the repository's Actions tab and run **gsmDos Android APK** using **Run wor
 ## Device targets
 
 The UI project targets Android API 26+ and is intended for ARM64 Android devices, including Snapdragon and MediaTek. Windows app execution support is not implied by the launcher build.
+
+
+## Runtime integration foundation
+
+See [RUNTIME_ARCHITECTURE.md](RUNTIME_ARCHITECTURE.md) for the Winlator-based architecture, component contract, GPU strategy, licensing notes and implementation milestones.
+
+The current APK includes:
+- gsmDos launcher icon
+- Runtime Manager component detection screen
+- ARM64 host and GPU-family guidance
+- Existing EXE/MSI/BAT/CMD file library
+
+**The Windows runtime is not yet bundled or executable.** The status screen reports missing runtime components. A compatible, license-compliant Wine/Box/rootfs package and native Android integration are still required before launching Windows applications.
